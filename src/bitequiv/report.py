@@ -2,6 +2,8 @@
 from html import escape
 import json
 
+from . import __version__
+
 STYLE = """
 :root{color-scheme:light;--ink:#222838;--muted:#566074;--paper:#f5f6fb;--line:#d8deeb;--accent:#454cc0;--fault:#a13428}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 'Segoe UI',Arial,sans-serif}
@@ -73,6 +75,6 @@ def render_html(report):
         parts.append(f'<section class="note"><h3>What this establishes — and what it does not</h3><p>{e(report["semantics"])}</p><p>{e(report["coverage"]["scope"])} The solver and translation are trusted; no independently checkable proof certificate is emitted. A counterexample is not necessarily the smallest one. This report contains input expressions and witness values.</p></section>')
         parts.append(f'<details><summary>Reproduce this result</summary><div class="inside"><p>Save the JSON below as <code>case.json</code>, then run:</p><pre>python -m bitequiv check case.json --json result.json --html result.html --timeout-ms {int(report["engine"]["timeout_ms"])} --rlimit {int(report["engine"]["rlimit"])}</pre><pre>{e(json.dumps(p, indent=2, ensure_ascii=True))}</pre><p class="small">Use new output names; existing files are never overwritten. Solver limits constrain the query, not whole-process memory or runtime.</p></div></details>')
         engine = report["engine"]
-        parts.append(f'<footer class="footer">BitEquiv 0.2.0 · {e(engine["name"])} {e(engine.get("version", "unavailable"))} · timeout {engine["timeout_ms"]} ms · resource limit {engine["rlimit"]}<p>Canonical problem SHA-256</p><div class="fingerprint">{e(report["fingerprint"])}</div><p>Offline report. No scripts, external assets, or telemetry.</p></footer>')
+        parts.append(f'<footer class="footer">BitEquiv {e(__version__)} · {e(engine["name"])} {e(engine.get("version", "unavailable"))} · timeout {engine["timeout_ms"]} ms · resource limit {engine["rlimit"]}<p>Canonical problem SHA-256</p><div class="fingerprint">{e(report["fingerprint"])}</div><p>Offline report. No scripts, external assets, or telemetry.</p></footer>')
     parts.append('</main></body></html>')
     return "\n".join(parts) + "\n"

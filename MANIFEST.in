@@ -1,4 +1,4 @@
-include README.zh-CN.md
+include README.md README.zh-CN.md LICENSE CONTRIBUTING.md CHANGELOG.md SECURITY.md CODE_OF_CONDUCT.md
 recursive-include examples *.json
 recursive-include docs *.md *.html *.json
 recursive-include scripts *.py
