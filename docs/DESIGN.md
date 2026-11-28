@@ -63,3 +63,5 @@ cvc5 is a development extra only; normal installation remains dependent on Z3 al
 ### Release safety
 
 New version is 0.2.0. Existing 0.1.0 release assets stay untouched. Package verification discovers version from pyproject.toml and accepts an explicit dist directory; the new artifacts were built under `artifacts/v0.2.0/dist` and published as v0.2.0.
+
+Current source 0.2.1 retains those commands and adds self-describing finite-domain UNSAT proof evidence. Replay validates the evidence, rebuilds the query in a fresh Z3 context and requires UNSAT; serialized SMT assertions are never trusted as proof input.
