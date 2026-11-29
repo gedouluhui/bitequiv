@@ -64,4 +64,14 @@ cvc5 is a development extra only; normal installation remains dependent on Z3 al
 
 New version is 0.2.0. Existing 0.1.0 release assets stay untouched. Package verification discovers version from pyproject.toml and accepts an explicit dist directory; the new artifacts were built under `artifacts/v0.2.0/dist` and published as v0.2.0.
 
-Current source 0.2.1 retains those commands and adds self-describing finite-domain UNSAT proof evidence. Replay validates the evidence, rebuilds the query in a fresh Z3 context and requires UNSAT; serialized SMT assertions are never trusted as proof input.
+Current source 0.2.1 retains those commands and adds self-describing finite-domain UNSAT proof evidence. Concrete `replay` deliberately does not solve universal claims.
+
+## Flagship CLI workflow
+
+`bitequiv run corpus/ --evidence-dir new-evidence --json summary.json --junit junit.xml` discovers immediate JSON files in lexical order. A file may contain a problem, a list, or `id`/`problem`/budget wrappers; `corpus.json` may contain a `cases` list. `batch.py` validates each case, then invokes a fresh Python subprocess per valid case. Each worker creates a fresh Z3 context and receives effective per-case timeout/resource budgets; an outer subprocess deadline bounds worker stalls. Parsing, solver and worker failures become explicit case outcomes rather than aborting later cases. This is process isolation, not a hardened multi-tenant sandbox.
+
+Evidence directories are exclusive-create and outside the corpus. Each valid case stores its canonical problem, portable SMT-LIB inequality and complete check report. Invalid cases store an explanatory report only. Deterministic summaries omit timestamps, durations and absolute paths; source bytes are identified by SHA-256. JUnit maps equivalent to pass, different/invalid to failure and unknown to error. The command returns the maximum case severity (0/1/2/3), while corpus-level output/configuration errors return 3.
+
+`bitequiv verify-proof report.json` accepts only equivalent schema-1 reports. `verify.py` checks the complete schema, canonical fingerprint, semantics/domain, proof identity/scope and exact expected declarations/assertions. It then parses only the serialized evidence into a fresh Z3 context and requires UNSAT under explicit verification budgets. Identity/query changes or SAT return mismatch; missing Z3, timeout or unknown return no conclusion; malformed reports are invalid. This validates the included query's mathematics, not authorship, historical execution, engine metadata or a generating program. `replay` remains solver-free and concrete-only.
+
+Single-report commands accept `-` as stdin, reading at most the command limit plus one byte (64 KiB problems, 1 MiB reports). `--version` prints the package version without parsing a command or importing a solver at runtime.
