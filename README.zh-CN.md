@@ -127,7 +127,7 @@ python -m bitequiv check examples/overflow-mean.json --json result.json --html r
 证据包括手算回绕/移位用例、宽度 1-4 的穷举算子表、小型域求解器/枚举器对比、真实资源限制 unknown、witness 不一致对照、子进程往返、可选跨求解器检查和报告重放。求解器证明不是关于生成表达式的程序的证明，也不输出证明证书。
 
 ### 支持状态
-版本 0.2.1 是面向 Python 3.11+ 和 z3-solver>=4.12,<5 的 alpha。文档通过 GitHub Release 提供源码和 wheel 安装，不是 PyPI。维护为尽力而为，不提供 SLA。
+版本 0.2.2 是面向 Python 3.11+ 和 z3-solver>=4.12,<5 的 alpha。文档通过 GitHub Release 提供源码和 wheel 安装，不是 PyPI。维护为尽力而为，不提供 SLA。
 
 ### 限制
 语言是 1-64 位单一无符号宽度，具有显式算子和范围；不是 C/LLVM 语义。不提供自动 LLVM 提取、最小 witness 保证、常量时间/安全声明或独立可检查的证明证书。
