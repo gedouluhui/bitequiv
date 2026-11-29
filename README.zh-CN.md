@@ -39,6 +39,43 @@ bitequiv replay docs/example-report.json
 
 这两个命令不用Z3也能工作；普通安装仍带Z3以支持`check`。报告复验只能验证其中问题上的具体数学反例，不认证作者、历史求解过程或元数据，更不等于验证所有输入。
 
+### 独立重解 UNSAT 证据
+
+等价报告的 `proof` 保存规范问题哈希、变量声明以及原求解器使用的全部断言（每个变量的两个无符号边界和最终的 `left != right`）。新命令先核对报告、问题指纹、语义、定义域和规范查询，再在全新的 Z3 上下文中重解：
+
+```bash
+bitequiv check examples/bounded-mean.json --json equivalence.json
+bitequiv verify-proof equivalence.json
+# 退出 0：新求解器独立返回 UNSAT
+```
+
+修改边界、删除断言、替换问题或查询都会返回 `mismatch` / 退出 1；非等价报告返回 `unverifiable` / 退出 2；缺少 Z3 时明确报告 `Z3 is unavailable` / 退出 2；格式或参数错误退出 3。重解预算由 `--timeout-ms` 和 `--rlimit` 指定。它仍然不是独立证明证书，也不认证历史求解器版本。`replay` 保持无求解器，只复验具体反例。
+
+## 批量语料与 CI 报告
+
+```bash
+bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit junit.xml
+```
+
+按文件名字典顺序处理目录直属的 `*.json`。每个文件可以是普通问题、问题列表，或带稳定 ID 和可选预算的用例包装：
+
+```json
+{
+  "id": "wrapping-identity",
+  "problem": {"width": 8, "variables": ["x"], "left": "x+0", "right": "x"},
+  "timeout_ms": 1000,
+  "rlimit": 2000000
+}
+```
+
+`corpus.json` 也可写成 `{"cases": [...]}`。省略 ID 时使用文件名，列表用例追加 `-1`、`-2` 等；显式 ID 必须唯一。用例预算覆盖 `run` 的全局预算。每个用例都在独立 Python 子进程和全新 Z3 上下文中运行，并另有外层进程时限；某个用例崩溃、超时、非法或发现反例都不会阻止后续用例。
+
+证据目录必须是不存在的新目录且位于语料目录之外。每个用例目录保存规范 `problem.json`、可移植 `query.smt2` 和完整 `report.json`；非法用例只有说明原因的 `report.json`。具体反例用 `replay` 复验，等价结果用 `verify-proof` 重解。已有输出不会覆盖。
+
+JSON 汇总包含固定顺序的结果、源文件 SHA-256、有效预算、计数和相对证据路径，不含时间戳、耗时或绝对路径。同一语料、求解器版本和预算会生成相同汇总字节。JUnit 中等价为通过，反例/非法为失败，未知为错误。批量退出码取最高严重度：0＝全部等价（或空语料），1＝有反例但无更差结果，2＝有未知但无非法用例，3＝有非法用例或语料/输出错误。
+
+`check`、`export`、`replay`、`verify-proof` 均支持用 `-` 从有大小限制的标准输入读取；问题上限 64 KiB，报告/证明上限 1 MiB。`bitequiv --version` 无需子命令或求解器即可显示版本。
+
 ## 必须读懂的边界
 
 - 位宽为 1–64，最多 8 个变量。每一步都按该位宽回绕；不是 Python 任意精度整数，也不是 C 的整数提升规则。

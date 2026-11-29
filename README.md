@@ -72,31 +72,27 @@ bitequiv replay docs/example-report.json
 
 Replay checks the problem fingerprint, declared semantics/domain, both output values, all trace steps, binary values, changed bits and replay marker with type-strict comparisons. Tampering with one of those fields fails verification. An equivalent report returns **unverifiable**, not verified: there is no concrete witness proving a universal statement. Equivalent JSON reports separately include finite-domain UNSAT replay evidence that can be re-solved in a fresh Z3 context.
 
-### Re-solve finite-domain UNSAT evidence
+### Independently re-solve finite-domain UNSAT evidence
 
-An `equivalent` report includes `proof` with the solver name/version, canonical problem SHA-256, variable declarations and the **exact assertions** added to the original solver: both unsigned bounds for every variable and the final `left != right` query. These are the complete assertions, not a minimized UNSAT core. Rebuild them in a fresh solver:
+An `equivalent` report includes `proof` with the solver name/version, canonical problem SHA-256, variable declarations and the **exact assertions** added to the original solver: both unsigned bounds for every variable and the final `left != right` query. These are the complete assertions, not a minimized UNSAT core. Verify them without trusting the saved verdict:
 
-```python
-import z3
-from bitequiv import Problem, check
-
-report = check({
-    "width": 8, "variables": ["x", "y"],
-    "left": "(x + y) >> 1", "right": "(x & y) + ((x ^ y) >> 1)",
-    "ranges": {"x": [0, 127], "y": [0, 127]}
-})
-assert report["status"] == "equivalent"
-proof = report["proof"]
-assert proof["problem_sha256"] == Problem.from_dict(report["problem"]).fingerprint
-query = "\n".join(proof["declarations"] +
-                   [f"(assert {assertion})" for assertion in proof["assertions"]])
-ctx = z3.Context()
-solver = z3.Solver(ctx=ctx)
-solver.add(z3.parse_smt2_string(query, ctx=ctx))
-assert solver.check() == z3.unsat
+```bash
+python -m bitequiv check examples/bounded-mean.json --json equivalence.json
+# exit 0: the original check proved equivalence
+bitequiv verify-proof equivalence.json
+# exit 0: a fresh Z3 context re-solved the canonical query to UNSAT
 ```
 
-This is replay evidence for the declared nonempty finite domain, not an independently checkable proof certificate or a universal claim about the generating program. It does not authenticate a historical solver run or independently validate BitEquiv's translation. `bitequiv replay` remains solver-free and concrete-only; use the fresh-solver check above to re-solve an equivalence claim.
+`verify-proof` validates the report schema, problem fingerprint, declared semantics/domain, proof identity and exact canonical declarations/assertions before parsing the serialized evidence in a fresh Z3 solver. Changing a bound, dropping an assertion, replacing the problem, or changing the query fails with `mismatch`; it never upgrades saved metadata to a proof. Verification has its own `--timeout-ms` and `--rlimit` budgets (the same defaults and maxima as `check`).
+
+| Verify exit | `verification_status` | Meaning |
+|---|---|---|
+| 0 | `verified_unsat` | A fresh Z3 solver returned UNSAT for evidence matching the included canonical problem. |
+| 1 | `mismatch` | Evidence identity/query tampering, or a supposedly UNSAT query that is SAT or cannot be re-solved. |
+| 2 | `unverifiable` / `unknown` | Not an equivalent report, missing Z3, or verification budget exhausted. |
+| 3 | `invalid` | Unsupported/malformed report, invalid options, resource limit or file I/O error. |
+
+If Z3 is missing, the result explicitly says `Z3 is unavailable` and exits 2. This is replay evidence for the declared nonempty finite domain, not an independently checkable proof certificate or a universal claim about the generating program. It does not authenticate a historical solver run or reported engine version. `bitequiv replay` remains solver-free and concrete-only; it returns `unverifiable` for equivalence reports rather than calling a solver.
 
 | Replay exit | `verification_status` | Meaning |
 |---|---|---|
@@ -133,6 +129,41 @@ Then use `bitequiv check case.json`. Only **exit 0** means equivalence was estab
 | 3 | `invalid` | Rejected input/options, unreadable file, or an output I/O problem. |
 
 The default solver budget is 5000 ms and 2000000 resource units. Set `--timeout-ms` and `--rlimit` explicitly when needed, up to 60000 and 20000000. These are **solver query limits**, not a process-wide time or memory sandbox. Resource units are solver-specific, not seconds.
+
+## Batch corpora and CI reports
+
+Run every immediate `*.json` file in a directory, in lexical filename order:
+
+```bash
+bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit junit.xml
+```
+
+Each file can be a normal problem object, a list of problem objects, or a case wrapper with a stable ID and optional per-case budget overrides:
+
+```json
+{
+  "id": "wrapping-identity",
+  "problem": {
+    "width": 8, "variables": ["x"], "left": "x+0", "right": "x"
+  },
+  "timeout_ms": 1000,
+  "rlimit": 2000000
+}
+```
+
+A file named `corpus.json` may instead contain `{"cases": [ ... ]}`. Without explicit IDs, the filename stem is used (with `-1`, `-2`, … for lists). IDs must be unique ASCII identifiers of 1–64 letters, digits, dots, underscores or hyphens. Per-case budgets override `run --timeout-ms/--rlimit`; invalid cases are recorded without preventing later cases from running.
+
+Every case runs in a **fresh Python subprocess with a fresh Z3 context** and its own solver budgets, plus an outer worker deadline. A crash, malformed input, timeout or counterexample in one case does not stop the corpus. The evidence directory must be new and outside the corpus. Each case directory contains:
+
+- `problem.json`: the validated canonical problem;
+- `query.smt2`: the portable inequality query;
+- `report.json`: the complete check result, including a replayed counterexample, UNSAT evidence, or an explicit unknown/invalid reason.
+
+Invalid cases still receive `report.json`; they have no query because no valid problem exists. Use `bitequiv replay evidence-run/<id>/report.json` for concrete witnesses and `bitequiv verify-proof evidence-run/<id>/report.json` for equivalent results. Existing evidence and report files are never overwritten.
+
+The deterministic JSON summary contains sorted case outcomes, source SHA-256 hashes, effective budgets, counts and relative evidence paths—no timestamps, durations or absolute paths. Repeating the same corpus with the same solver version and budgets produces the same summary bytes. JUnit XML maps equivalent to pass, counterexample/invalid to failure, and unknown to error. Batch exit status is the maximum case severity: **0** all equivalent (or empty corpus), **1** a counterexample with no worse outcome, **2** any unknown with no invalid case, **3** any invalid case or a corpus/output error.
+
+All single-report commands accept `-` for bounded stdin (`check`, `export`, `replay`, `verify-proof`), and `bitequiv --version` prints the installed package version without requiring a command or solver. Problem stdin is limited to 64 KiB; report/proof stdin to 1 MiB.
 
 ## Python API
 
