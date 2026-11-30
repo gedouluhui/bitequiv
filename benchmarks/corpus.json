@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "w01-constant-unsat",
+      "expected": "equivalent",
+      "shape": "constant",
+      "problem": {
+        "width": 1,
+        "variables": [],
+        "left": "0",
+        "right": "0"
+      }
+    },
+    {
+      "id": "w01-constant-sat",
+      "expected": "different",
+      "shape": "constant",
+      "problem": {
+        "width": 1,
+        "variables": [],
+        "left": "0",
+        "right": "1"
+      }
+    },
+    {
+      "id": "w04-add-identity-unsat",
+      "expected": "equivalent",
+      "shape": "identity",
+      "problem": {
+        "width": 4,
+        "variables": [
+          "x"
+        ],
+        "left": "x+0",
+        "right": "x"
+      }
+    },
+    {
+      "id": "w04-wrap-sat",
+      "expected": "different",
+      "shape": "wrap",
+      "problem": {
+        "width": 4,
+        "variables": [
+          "x"
+        ],
+        "left": "x+1",
+        "right": "x"
+      }
+    },
+    {
+      "id": "w08-bounded-mean-unsat",
+      "expected": "equivalent",
+      "shape": "average",
+      "problem": {
+        "width": 8,
+        "variables": [
+          "x",
+          "y"
+        ],
+        "left": "(x+y)>>1",
+        "right": "(x&y)+((x^y)>>1)",
+        "ranges": {
+          "x": [
+            0,
+            127
+          ],
+          "y": [
+            0,
+            127
+          ]
+        }
+      }
+    },
+    {
+      "id": "w08-overflow-mean-sat",
+      "expected": "different",
+      "shape": "average",
+      "problem": {
+        "width": 8,
+        "variables": [
+          "x",
+          "y"
+        ],
+        "left": "(x+y)>>1",
+        "right": "(x&y)+((x^y)>>1)"
+      }
+    },
+    {
+      "id": "w08-overshift-unsat",
+      "expected": "equivalent",
+      "shape": "shift",
+      "problem": {
+        "width": 8,
+        "variables": [
+          "x"
+        ],
+        "left": "x<<8",
+        "right": "0"
+      }
+    },
+    {
+      "id": "w16-shift-distribute-unsat",
+      "expected": "equivalent",
+      "shape": "shift",
+      "problem": {
+        "width": 16,
+        "variables": [
+          "x",
+          "y",
+          "z"
+        ],
+        "left": "((x+y)<<1)+(z-z)",
+        "right": "(x<<1)+(y<<1)"
+      }
+    },
+    {
+      "id": "w16-lost-high-bit-sat",
+      "expected": "different",
+      "shape": "shift",
+      "problem": {
+        "width": 16,
+        "variables": [
+          "x",
+          "y",
+          "z"
+        ],
+        "left": "(x<<1)>>1",
+        "right": "x"
+      }
+    },
+    {
+      "id": "w32-multiply-add-commute-unsat",
+      "expected": "equivalent",
+      "shape": "multiplication",
+      "problem": {
+        "width": 32,
+        "variables": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "left": "(a*b)+(c*d)",
+        "right": "(c*d)+(a*b)"
+      }
+    },
+    {
+      "id": "w32-bitwise-mix-sat",
+      "expected": "different",
+      "shape": "bitwise",
+      "problem": {
+        "width": 32,
+        "variables": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "left": "(a&b)|(c&d)",
+        "right": "(a&b)&(c&d)"
+      }
+    },
+    {
+      "id": "w64-eight-var-add-commute-unsat",
+      "expected": "equivalent",
+      "shape": "arithmetic",
+      "problem": {
+        "width": 64,
+        "variables": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h"
+        ],
+        "left": "a+b+c+d+e+f+g+h",
+        "right": "h+g+f+e+d+c+b+a"
+      }
+    },
+    {
+      "id": "w64-eight-var-sum-sat",
+      "expected": "different",
+      "shape": "arithmetic",
+      "problem": {
+        "width": 64,
+        "variables": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h"
+        ],
+        "left": "a+b+c+d+e+f+g+h",
+        "right": "a+b+c+d+e+f+g"
+      }
+    },
+    {
+      "id": "w32-resource-unknown",
+      "expected": "unknown",
+      "shape": "resource-limit",
+      "problem": {
+        "width": 32,
+        "variables": [
+          "a",
+          "b"
+        ],
+        "left": "a*b",
+        "right": "a+b"
+      },
+      "timeout_ms": 1000,
+      "rlimit": 1
+    },
+    {
+      "id": "w64-eight-var-timeout-unknown",
+      "expected": "unknown",
+      "shape": "timeout",
+      "problem": {
+        "width": 64,
+        "variables": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h"
+        ],
+        "left": "a*b*c*d*e*f*g*h",
+        "right": "a+b+c+d+e+f+g+h"
+      },
+      "timeout_ms": 1,
+      "rlimit": 2000000
+    }
+  ]
+}

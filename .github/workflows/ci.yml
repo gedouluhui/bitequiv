@@ -1,5 +1,9 @@
 name: tests
-on: [push, pull_request]
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -17,6 +21,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ".[crosscheck]" build
       - run: python -m unittest discover -s tests -v
+      - run: python scripts/check_docs.py
+      - run: python scripts/generate_benchmark_corpus.py --check
+      - run: python -m bitequiv benchmark benchmarks/corpus.json --repeat 1 --output artifacts/benchmark-${{ matrix.os }}-${{ matrix.python }}
       - run: python scripts/check_mutations.py
       - run: python scripts/check_cross_solver.py
       - run: python -m build
@@ -26,3 +33,7 @@ jobs:
         with:
           name: wheel-${{ matrix.os }}-${{ matrix.python }}
           path: dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: benchmark-${{ matrix.os }}-${{ matrix.python }}
+          path: artifacts/benchmark-${{ matrix.os }}-${{ matrix.python }}/

@@ -42,6 +42,17 @@ class PackageGuardTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError,"missing"):
                 guard.verify_sdist(self.archive(tmp,files),root,"0.2.0")
 
+    def test_benchmark_corpus_is_required_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.fixture(tmp)
+            files["benchmarks/corpus.json"] = b'{"schema_version":1,"cases":[]}'
+            path = root / "benchmarks" / "corpus.json"
+            path.parent.mkdir()
+            path.write_bytes(files["benchmarks/corpus.json"])
+            incomplete = {n: d for n, d in files.items() if n != "benchmarks/corpus.json"}
+            with self.assertRaisesRegex(AssertionError, "missing"):
+                guard.verify_sdist(self.archive(tmp, incomplete), root, "0.2.0")
+
     def test_changed_source_member_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root,files=self.fixture(tmp)

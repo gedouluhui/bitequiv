@@ -54,7 +54,7 @@ bitequiv verify-proof equivalence.json
 ## 批量语料与 CI 报告
 
 ```bash
-bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit junit.xml
+bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit junit.xml --jobs 4
 ```
 
 按文件名字典顺序处理目录直属的 `*.json`。每个文件可以是普通问题、问题列表，或带稳定 ID 和可选预算的用例包装：
@@ -74,6 +74,19 @@ bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit jun
 
 JSON 汇总包含固定顺序的结果、源文件 SHA-256、有效预算、计数和相对证据路径，不含时间戳、耗时或绝对路径。同一语料、求解器版本和预算会生成相同汇总字节。JUnit 中等价为通过，反例/非法为失败，未知为错误。批量退出码取最高严重度：0＝全部等价（或空语料），1＝有反例但无更差结果，2＝有未知但无非法用例，3＝有非法用例或语料/输出错误。
 
+`--jobs N` 默认值为 **1**，允许 **1–64**。同时求解的进程数不超过 `min(N, 用例数)`；每个用例仍有独立 Python 子进程、全新 Z3 上下文、有效用例预算和外层时限。只有求解阶段并发，结果按原词法顺序收集，证据、汇总和 JUnit 写入始终串行且使用排他创建。因此同一语料和求解器下，1 与 N 个 job 生成字节相同的排序汇总与 JUnit，混合崩溃、超时、非法和反例时也如此。崩溃仍记为 `unknown`，严重度与不覆盖规则不变。
+
+## 可复现的 SAT/UNSAT/unknown 基准
+
+已发布语料包含 15 个固定用例，覆盖位宽 1、4、8、16、32、64，0–8 个变量，以及常量、恒等、回绕、平均、移位、乘法、按位和算术形状。`different` 对应 SAT，`equivalent` 对应 UNSAT，另有两个刻意限制资源的 `unknown` 用例。
+
+```bash
+python scripts/generate_benchmark_corpus.py --check
+python -m bitequiv benchmark benchmarks/corpus.json --repeat 5 --output artifacts/benchmark-local
+```
+
+基准串行运行，避免并发干扰计时。每次重复都启动新进程；语料条目可覆盖全局 `--timeout-ms`/`--rlimit` 默认值。`startup_ms` 从进程启动计到 ready 信号（含 Python 与 Z3 导入），`solve_ms` 只计 `check()`（查询构造、求解与具体重放），`total_ms` 从进程启动计到退出。新输出目录在 `raw.jsonl` 保留全部原始样本，在 `metadata.json` 记录环境、求解器和语料身份，并在 `summary.json` 给出每个用例的中位数、最小值、均值、p90、最大值和排序样本。硬件、Z3 绑定/原生库及语料 SHA-256 哈希便于审计；耗时不是可跨机器比较的性能保证。退出 **0** 表示所有观测状态符合预期，**1** 表示不匹配或 worker 失败，**3** 表示输入、参数或输出 I/O 非法。已有基准输出目录不会覆盖。
+
 `check`、`export`、`replay`、`verify-proof` 均支持用 `-` 从有大小限制的标准输入读取；问题上限 64 KiB，报告/证明上限 1 MiB。`bitequiv --version` 无需子命令或求解器即可显示版本。
 
 ## 必须读懂的边界
@@ -90,6 +103,9 @@ JSON 汇总包含固定顺序的结果、源文件 SHA-256、有效预算、计�
 
 ```bash
 python -m unittest discover -s tests -v
+python scripts/check_docs.py
+python scripts/generate_benchmark_corpus.py --check
+python -m bitequiv benchmark benchmarks/corpus.json --repeat 1 --output artifacts/benchmark-smoke
 python scripts/check_mutations.py
 python -m pip install ".[crosscheck]"
 python scripts/check_cross_solver.py

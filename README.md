@@ -135,7 +135,7 @@ The default solver budget is 5000 ms and 2000000 resource units. Set `--timeout-
 Run every immediate `*.json` file in a directory, in lexical filename order:
 
 ```bash
-bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit junit.xml
+bitequiv run corpus/ --evidence-dir evidence-run --json summary.json --junit junit.xml --jobs 4
 ```
 
 Each file can be a normal problem object, a list of problem objects, or a case wrapper with a stable ID and optional per-case budget overrides:
@@ -163,6 +163,19 @@ Invalid cases still receive `report.json`; they have no query because no valid p
 
 The deterministic JSON summary contains sorted case outcomes, source SHA-256 hashes, effective budgets, counts and relative evidence paths—no timestamps, durations or absolute paths. Repeating the same corpus with the same solver version and budgets produces the same summary bytes. JUnit XML maps equivalent to pass, counterexample/invalid to failure, and unknown to error. Batch exit status is the maximum case severity: **0** all equivalent (or empty corpus), **1** a counterexample with no worse outcome, **2** any unknown with no invalid case, **3** any invalid case or a corpus/output error.
 
+`--jobs N` defaults to **1** and accepts **1–64**. At most `min(N, case count)` workers solve at once; every case still gets its own Python subprocess, fresh Z3 context, effective per-case budgets and outer deadline. Only solving is concurrent: outcomes are collected in lexical case order and all evidence/summary/JUnit writes remain serial and exclusive. Therefore 1 versus N jobs produces byte-identical sorted summaries and JUnit for the same corpus and solver, including mixed crash, timeout, invalid and counterexample outcomes. Crashes remain `unknown`; severity and no-clobber rules do not change.
+
+## Reproducible SAT/UNSAT/unknown benchmarks
+
+The published corpus contains 15 fixed cases across widths 1, 4, 8, 16, 32 and 64, 0–8 variables, and constant, identity, wrap, average, shift, multiplication, bitwise and arithmetic shapes. `different` is SAT, `equivalent` is UNSAT, and two deliberately constrained cases are `unknown`.
+
+```bash
+python scripts/generate_benchmark_corpus.py --check
+python -m bitequiv benchmark benchmarks/corpus.json --repeat 5 --output artifacts/benchmark-local
+```
+
+Benchmarks run serially to avoid timing interference. Each repetition launches a fresh worker. Corpus entries may override the global `--timeout-ms`/`--rlimit` defaults. `startup_ms` measures process launch through the ready signal, including Python and Z3 import; `solve_ms` measures only `check()` (query construction, solving and concrete replay); `total_ms` measures process launch through exit. The new output directory retains every measurement in `raw.jsonl`, environment/solver/corpus identity in `metadata.json`, and per-case median, min, mean, p90, max and sorted samples in `summary.json`. Hardware, Z3 binding/native-library and corpus SHA-256 hashes make comparisons auditable; timings are not portable performance guarantees. Exit **0** means every observed status matched its expected label, **1** means a mismatch or worker failure, and **3** means invalid input/options or output I/O. Existing benchmark output directories are never overwritten.
+
 All single-report commands accept `-` for bounded stdin (`check`, `export`, `replay`, `verify-proof`), and `bitequiv --version` prints the installed package version without requiring a command or solver. Problem stdin is limited to 64 KiB; report/proof stdin to 1 MiB.
 
 ## Python API
@@ -181,7 +194,7 @@ assignment = report["witness"]["assignment"]
 assert evaluate(p, "left", assignment)["value"] != evaluate(p, "right", assignment)["value"]
 ```
 
-`Problem.from_dict` and `parse_json` reject invalid inputs with `InvalidProblem`. `check` accepts a `Problem` or dictionary and returns a JSON-compatible report. The pure evaluator validates assignment ranges. Use separate CLI processes for parallel jobs; concurrent Python API calls have not been verified.
+`Problem.from_dict` and `parse_json` reject invalid inputs with `InvalidProblem`. `check` accepts a `Problem` or dictionary and returns a JSON-compatible report. The pure evaluator validates assignment ranges. Use `bitequiv run --jobs N` for isolated corpus parallelism; concurrent Python API calls have not been verified.
 
 ## Precisely which language?
 
@@ -208,6 +221,9 @@ Reports include canonical input SHA-256, solver version, budgets and the exact d
 ```bash
 python -m pip install ".[crosscheck]" build
 python -m unittest discover -s tests -v
+python scripts/check_docs.py
+python scripts/generate_benchmark_corpus.py --check
+python -m bitequiv benchmark benchmarks/corpus.json --repeat 1 --output artifacts/benchmark-smoke
 python scripts/check_mutations.py
 python scripts/check_cross_solver.py
 python -m build

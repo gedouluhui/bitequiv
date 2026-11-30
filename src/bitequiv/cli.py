@@ -8,6 +8,7 @@ import sys
 
 from . import __version__
 from .batch import run_corpus
+from .benchmark import benchmark_worker, run_benchmark
 from .evidence import MAX_REPORT_BYTES, parse_report, replay_report
 from .language import InvalidProblem, MAX_INPUT_BYTES, parse_json
 from .report import render_html
@@ -106,6 +107,16 @@ def _parser():
     run.add_argument("--junit", type=Path, metavar="FILE", help="save JUnit XML to a NEW file")
     run.add_argument("--timeout-ms", type=int, default=5000)
     run.add_argument("--rlimit", type=int, default=2000000)
+    run.add_argument("--jobs", type=int, default=1, metavar="N",
+                     help="run at most N isolated case workers concurrently (1–64, default: 1)")
+    benchmark = commands.add_parser("benchmark", help="run the reproducible SAT/UNSAT/unknown timing corpus")
+    benchmark.add_argument("corpus", type=Path, metavar="CORPUS")
+    benchmark.add_argument("--output", type=Path, required=True, metavar="NEW_DIR",
+                           help="write raw samples, metadata and distributions to a NEW directory")
+    benchmark.add_argument("--repeat", type=int, default=3, metavar="N",
+                           help="repetitions per case (1–100, default: 3)")
+    benchmark.add_argument("--timeout-ms", type=int, default=5000)
+    benchmark.add_argument("--rlimit", type=int, default=2000000)
     export = commands.add_parser("export", help="export a standard SMT-LIB query, without solving")
     export.add_argument("input", type=Path, help="JSON problem path, or - for stdin")
     export.add_argument("--smt2", type=Path, required=True, metavar="FILE", help="write query to a NEW file")
@@ -137,13 +148,24 @@ def main(argv=None):
         if raw_args[:1] == ["_solve-case"]:
             args = _worker_parser().parse_args(raw_args[1:])
             args.command = "_solve-case"
+        elif raw_args[:1] == ["_benchmark-case"]:
+            args = _worker_parser().parse_args(raw_args[1:])
+            args.command = "_benchmark-case"
         else:
             args = _parser().parse_args(raw_args)
         result_key = "verification_status" if args.command in ("replay", "verify-proof") else "status"
-        if args.command == "run":
+        if args.command == "_benchmark-case":
+            benchmark_worker(timeout_ms=args.timeout_ms, rlimit=args.rlimit)
+            return 0
+        if args.command == "benchmark":
+            report, serialized, exit_code = run_benchmark(args.corpus, args.output,
+                                                           repeat=args.repeat, timeout_ms=args.timeout_ms,
+                                                           rlimit=args.rlimit)
+        elif args.command == "run":
             report, serialized, exit_code = run_corpus(args.corpus, args.evidence_dir,
                                                        timeout_ms=args.timeout_ms, rlimit=args.rlimit,
-                                                       summary_path=args.json, junit_path=args.junit)
+                                                       summary_path=args.json, junit_path=args.junit,
+                                                       jobs=args.jobs)
         else:
             limit = MAX_REPORT_BYTES if args.command in ("replay", "verify-proof") else MAX_INPUT_BYTES
             text = _read_input(args.input, limit)

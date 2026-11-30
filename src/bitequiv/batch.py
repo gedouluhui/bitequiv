@@ -1,6 +1,7 @@
 """Deterministic corpus execution with one solver subprocess per case."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import hashlib
 import json
@@ -124,7 +125,9 @@ def solve_case(case, *, timeout_ms=5000, rlimit=2000000):
                                 text=True, encoding="utf-8", env=_worker_env(),
                                 timeout=max(10, case.timeout_ms / 1000 + 5))
         if result.returncode not in (0, 1, 2):
-            return dict(schema_version=1, status="unknown", reason="Solver worker failed: " + result.stderr.strip()[:1000])
+            detail = result.stderr.strip()[:1000]
+            reason = f"Solver worker exited with code {result.returncode}"
+            return dict(schema_version=1, status="unknown", reason=reason + (": " + detail if detail else "."))
         report = json.loads(result.stdout)
         if type(report) is not dict or report.get("status") not in EXIT_CODES:
             raise ValueError("solver worker returned an invalid report")
@@ -166,8 +169,17 @@ def junit_xml(summary):
     return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
 
 
+def _safe_solve_case(case):
+    """Keep an unexpected worker-side failure local to its case."""
+    try:
+        return solve_case(case)
+    except Exception as exc:  # A corpus must continue even if a worker adapter fails.
+        return dict(schema_version=1, status="unknown", reason="Solver worker failed: " + str(exc)[:1000])
+
+
 def run_corpus(corpus, evidence, *, timeout_ms=5000, rlimit=2000000,
-               summary_path=None, junit_path=None):
+               summary_path=None, junit_path=None, jobs=1):
+    _integer(jobs, "jobs", 1, 64)
     corpus = corpus.resolve()
     evidence = evidence.resolve()
     if evidence.is_relative_to(corpus):
@@ -186,8 +198,14 @@ def run_corpus(corpus, evidence, *, timeout_ms=5000, rlimit=2000000,
     evidence.mkdir()
     outcomes = []
     counts = {status: 0 for status in EXIT_CODES}
-    for case in cases:
-        report = solve_case(case)
+    if jobs == 1 or len(cases) <= 1:
+        reports = [_safe_solve_case(case) for case in cases]
+    else:
+        # Executor.map yields in input order and never creates more than jobs workers.
+        # Solving is the only concurrent phase; artifact writes remain serial/exclusive.
+        with ThreadPoolExecutor(max_workers=min(jobs, len(cases)), thread_name_prefix="bitequiv") as pool:
+            reports = list(pool.map(_safe_solve_case, cases))
+    for case, report in zip(cases, reports):
         status = report["status"]
         counts[status] += 1
         folder = evidence / case.id

@@ -27,7 +27,7 @@ def verify_sdist(archive, root, version):
     required = {"README.md", "README.zh-CN.md", "LICENSE", "MANIFEST.in", "pyproject.toml", "docs/DESIGN.md", "scripts/check_mutations.py"}
     source_files = list((root/"src"/"bitequiv").glob("*.py"))
     assert source_files, "no package source files to verify"
-    for pattern in ("src/bitequiv/*.py", "examples/*.json", "scripts/*.py", "tests/*.py", "docs/*.md", "docs/*.json", "docs/*.html"):
+    for pattern in ("src/bitequiv/*.py", "examples/*.json", "benchmarks/*.json", "scripts/*.py", "tests/*.py", "docs/*.md", "docs/*.json", "docs/*.html"):
         required.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
     with tarfile.open(archive, "r:gz") as bundle:
         names = bundle.getnames()

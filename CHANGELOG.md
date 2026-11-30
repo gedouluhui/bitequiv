@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- Add bounded `bitequiv run --jobs N` scheduling (default 1, range 1–64) while preserving fresh-process case isolation, per-case budgets, severity, deterministic sorted summaries/JUnit and exclusive no-clobber output writes.
+- Add a reproducible 15-case SAT/UNSAT/unknown benchmark corpus spanning widths 1–64, 0–8 variables and multiple expression shapes, plus a generator drift check and `bitequiv benchmark` runner with separate startup/solve/total timings, repeated-run distributions, hardware/solver/corpus hashes and retained raw JSONL samples.
+- Extend CI with documentation validation, benchmark corpus verification, benchmark smoke artifacts and `v*` tag triggers; package the corpus in source distributions. No version bump.
+
 ## 0.2.1 — 2026-11-28
 
 - Add replayable finite-domain UNSAT evidence with solver identity, canonical problem hash, positional declarations and exact assertions for fresh-context re-solving.
