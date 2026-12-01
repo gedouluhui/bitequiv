@@ -1,4 +1,4 @@
-# Verification scope
+﻿# Verification scope
 
 ## 0.2 local evidence-workflow verification
 
@@ -20,7 +20,7 @@ The v3 work was test-first. The initial scheduler/benchmark regression run faile
 
 The published corpus contains 15 cases. The final repeated Windows x64 smoke run on CPython 3.12.3 with Z3 4.16.0 used three repetitions and matched all 45 expected observations: 21 equivalent/UNSAT, 18 different/SAT and 6 unknown, with no operational failures; all 45 raw rows and every solve median were retained. Corpus SHA-256 was `41e9f89e0388e36ae972daf8041f1f30f30b1234beb54f9d7c53eae96686bd96`; hardware SHA-256 was `5feb7321f47e1d696bedf9cbe37c97de6f01d99cb17302301a380240a3f97932`; solver SHA-256 was `0e543b078e366d1950205e5578eec2a92db21d37a440101b304b449b28725d5f`. Raw samples and metadata are retained under `artifacts/v3/benchmark-smoke-final/` in the working checkout. These are local timing observations, not cross-machine performance claims.
 
-Final local gates passed: 108 unit tests, 30/30 targeted mutations with six classifier controls and unchanged live source, documentation/link validation, byte-for-byte corpus regeneration, build, isolated wheel/sdist package checks, and 580 cross-solver cases with Z3 4.16.0 / cvc5 1.4.2. The version remained 0.2.2. Final artifact hashes and command logs are retained under `artifacts/v3/`.
+Final local gates passed: 108 unit tests, 30/30 targeted mutations with six classifier controls and unchanged live source, documentation/link validation, byte-for-byte corpus regeneration, build, isolated wheel/sdist package checks, and 580 cross-solver cases with Z3 4.16.0 / cvc5 1.4.2. The version at those gates was 0.2.2; the v3 line ships as 0.3.0. Final artifact hashes and command logs are retained under `artifacts/v3/`.
 
 Reproducible v3 gates:
 

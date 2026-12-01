@@ -22,7 +22,9 @@ right:  (x & y) + ((x ^ y) >> 1)
 At 8 bits, `x=128, y=128` gives **left=0, right=128**: the left addition wraps before the shift. Restrict both inputs to `0..127` and they become equivalent. This is a mathematical example; the solver may choose a different valid witness.
 
 ```bash
-# From a downloaded or cloned source checkout; no PyPI publication is claimed.
+# Direct install from the v0.3.0 release wheel; or from a downloaded or cloned source checkout; no PyPI publication is claimed.
+python -m pip install "https://github.com/gedouluhui/bitequiv/releases/download/v0.3.0/bitequiv-0.3.0-py3-none-any.whl"
+# Or from source:
 python -m venv .venv
 # Activate .venv using your shell's activation command, then:
 python -m pip install .
@@ -44,7 +46,7 @@ Requires Python 3.11+ and `z3-solver>=4.12,<5`. The console command `bitequiv` i
 
 ## Export the question. Replay the evidence.
 
-Version 0.2.2 adds two solver-independent commands. The 0.1.0 release assets remain unchanged; download the latest release or install this checkout to use these additions.
+Version 0.3.0 adds two solver-independent commands and the reproducible benchmark runner. Download the latest release or install this checkout to use these additions.
 
 ### Hand the exact question to another solver
 
@@ -276,7 +278,7 @@ Expected: A satisfying assignment is independently replayed and the command exit
 Evidence includes hand-calculated wrap/shift cases, exhaustive operator tables at widths 1-4, small-domain solver/enumerator comparisons, exact solver-assertion capture with fresh-solver UNSAT replay, actual resource-limit unknowns, witness disagreement controls, subprocess round trips, optional cross-solver checks, and report replay. A solver proof is not a proof about the program that produced the expressions, and no proof certificate is emitted.
 
 ### Support status
-Version 0.2.2 is an alpha for Python 3.11+ with z3-solver>=4.12,<5. Source and wheel installation are documented through GitHub releases, not PyPI. Maintenance is best-effort with no SLA.
+Version 0.3.0 is an alpha for Python 3.11+ with z3-solver>=4.12,<5. Source and wheel installation are documented through GitHub releases, not PyPI. Maintenance is best-effort with no SLA.
 
 ### Limitations
 The language is one unsigned width of 1-64 bits with explicit operators and ranges; it is not C/LLVM semantics. There is no automatic LLVM extraction, minimal-witness guarantee, constant-time/security claim, or independently checkable proof certificate.
