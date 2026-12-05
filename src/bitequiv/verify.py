@@ -80,7 +80,7 @@ def verify_proof(report, *, timeout_ms=5000, rlimit=2000000):
         # Validate the exact canonical query before trusting the serialized evidence.
         ctx = z3.Context()
         symbols = {name: z3.BitVec(f"v{i}", p.width, ctx=ctx) for i, name in enumerate(p.variables)}
-        expected_assertions = []
+        expected_assertions: list = []
         for name, low, high in p.ranges:
             expected_assertions.extend((z3.UGE(symbols[name], low), z3.ULE(symbols[name], high)))
         expected_assertions.append(to_z3(p.left_ast, symbols, p.width, ctx) !=

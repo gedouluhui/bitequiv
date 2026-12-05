@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import hashlib
 import json
 import keyword
 import math
 import re
+from dataclasses import dataclass
 
 MAX_INPUT_BYTES = 65536
 MAX_EXPRESSION_CHARS = 2048

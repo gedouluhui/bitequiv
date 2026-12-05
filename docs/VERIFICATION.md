@@ -1,4 +1,4 @@
-# Verification scope
+﻿# Verification scope
 
 ## 0.2 local evidence-workflow verification
 
@@ -13,6 +13,28 @@ The package checker first installs the wheel without solver dependencies and che
 The 0.2 cloud matrix is configured but has not been claimed run here; publication is coordinated separately.
 
 For the HTML budget fix, the owner generated an actual unknown report with timeout1234ms / rlimit1, opened it in the browser, extracted its reproduction command from the HTML and ran that command in a fresh temporary directory. The resulting JSON again reported unknown/exit2 and preserved both budget values; output JSON matched stdout. This tests the user-facing reproduction path, not just a string presence assertion.
+
+## v3 flagship local verification
+
+The v3 work was test-first. The initial scheduler/benchmark regression run failed with 2 failures and 5 errors because `--jobs`, the `jobs` API argument and the benchmark module were absent; the benchmark-packaging guard and global-budget override were also each reproduced as a separate red regression before repair. Final targeted tests cover bounded concurrency, default serial execution, lexical result order, byte-identical 1-vs-N summary/JUnit output, mixed crash/timeout/invalid/counterexample severity, worker nonzero exits, no-clobber behavior, corpus coverage/drift, startup/solve separation, distributions, hashes and retained raw rows.
+
+The published corpus contains 15 cases. The final repeated Windows x64 smoke run on CPython 3.12.3 with Z3 4.16.0 used three repetitions and matched all 45 expected observations: 21 equivalent/UNSAT, 18 different/SAT and 6 unknown, with no operational failures; all 45 raw rows and every solve median were retained. Corpus SHA-256 was `41e9f89e0388e36ae972daf8041f1f30f30b1234beb54f9d7c53eae96686bd96`; hardware SHA-256 was `5feb7321f47e1d696bedf9cbe37c97de6f01d99cb17302301a380240a3f97932`; solver SHA-256 was `0e543b078e366d1950205e5578eec2a92db21d37a440101b304b449b28725d5f`. Raw samples and metadata are retained under `artifacts/v3/benchmark-smoke-final/` in the working checkout. These are local timing observations, not cross-machine performance claims.
+
+Final local gates passed: 108 unit tests, 30/30 targeted mutations with six classifier controls and unchanged live source, documentation/link validation, byte-for-byte corpus regeneration, build, isolated wheel/sdist package checks, and 580 cross-solver cases with Z3 4.16.0 / cvc5 1.4.2. The version at those gates was 0.2.2; the v3 line ships as 0.3.0. Final artifact hashes and command logs are retained under `artifacts/v3/`.
+
+Reproducible v3 gates:
+
+```bash
+python scripts/check_docs.py
+python scripts/generate_benchmark_corpus.py --check
+python -m bitequiv benchmark benchmarks/corpus.json --repeat 1 --output artifacts/v3/benchmark-smoke-new
+python -m unittest discover -s tests -v
+python scripts/check_mutations.py
+python -m build
+python scripts/check_package.py
+```
+
+The mutation gate includes disabled job bounds, ignored job counts, hidden benchmark expectation mismatches and dropped raw results. CI runs the docs/corpus/benchmark smoke gates on pushes, pull requests and `v*` tags, and uploads benchmark raw results as artifacts.
 
 ## Historical 0.1.0 verification
 

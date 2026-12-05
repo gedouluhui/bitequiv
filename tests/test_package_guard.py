@@ -1,9 +1,9 @@
 import importlib.util
 import io
-from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1]/"scripts"/"check_package.py"
 spec = importlib.util.spec_from_file_location("package_guard", SCRIPT)
@@ -41,6 +41,17 @@ class PackageGuardTests(unittest.TestCase):
             files={n:d for n,d in files.items() if not n.startswith("src/") and n not in ("pyproject.toml","MANIFEST.in")}
             with self.assertRaisesRegex(AssertionError,"missing"):
                 guard.verify_sdist(self.archive(tmp,files),root,"0.2.0")
+
+    def test_benchmark_corpus_is_required_when_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.fixture(tmp)
+            files["benchmarks/corpus.json"] = b'{"schema_version":1,"cases":[]}'
+            path = root / "benchmarks" / "corpus.json"
+            path.parent.mkdir()
+            path.write_bytes(files["benchmarks/corpus.json"])
+            incomplete = {n: d for n, d in files.items() if n != "benchmarks/corpus.json"}
+            with self.assertRaisesRegex(AssertionError, "missing"):
+                guard.verify_sdist(self.archive(tmp, incomplete), root, "0.2.0")
 
     def test_changed_source_member_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

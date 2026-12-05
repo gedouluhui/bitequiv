@@ -1,9 +1,9 @@
 import dataclasses
-import hashlib
 import unittest
+
 import z3
 
-from bitequiv import Problem, InvalidProblem
+from bitequiv import InvalidProblem, Problem
 from bitequiv.smtlib import export_smt2
 
 

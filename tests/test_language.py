@@ -2,8 +2,8 @@ import copy
 import json
 import unittest
 
-from bitequiv.language import InvalidProblem, Problem, parse_json
 from bitequiv.evaluate import evaluate
+from bitequiv.language import InvalidProblem, Problem, parse_json
 
 
 def problem(left="x", right="x", width=8, variables=None, **extra):

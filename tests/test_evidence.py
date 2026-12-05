@@ -1,11 +1,9 @@
-import copy
-import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from bitequiv import check, InvalidProblem
-from bitequiv.evidence import replay_report, parse_report
+from bitequiv import InvalidProblem, check
+from bitequiv.evidence import parse_report, replay_report
 
 ROOT = Path(__file__).resolve().parents[1]
 

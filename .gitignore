@@ -10,3 +10,9 @@ artifacts/
 .env
 .env.*
 *.log
+
+# Local verification virtualenvs
+.venv*/
+
+# Internal planning notes
+.superpowers/
