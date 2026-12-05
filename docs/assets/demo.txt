@@ -1,0 +1,15 @@
+# Recorded from the repository root on Windows 11 / Python 3.12.3 / z3-solver 4.16.0
+$ python -m bitequiv check examples/bounded-mean.json --json artifacts/demo/bounded.json > /dev/null; echo exit=$?
+exit=0
+$ python -m bitequiv verify-proof artifacts/demo/bounded.json | python -c "import json,sys; r=json.load(sys.stdin); print(r['verification_status'], r['result'], r['fingerprint'][:16])"
+verified_unsat unsat 36d12c2bba2fd9a5
+$ python -m bitequiv check examples/overflow-mean.json --json artifacts/demo/overflow.json > /dev/null; echo exit=$?
+exit=1
+$ python -c "import json; d=json.load(open('artifacts/demo/overflow.json')); d['witness']['left']['value']=17; json.dump(d, open('artifacts/demo/tampered.json','w'))"
+$ python -m bitequiv replay artifacts/demo/tampered.json; echo exit=$?
+{
+  "verification_status": "mismatch",
+  "reason": "Witness values, complete trace, bit positions or replay marker do not match recomputation.",
+  "scope": "Verifies only the concrete inequality for the included problem and assignment; does not authenticate authorship, historical solver execution or metadata, and does not prove equivalence for all inputs."
+}
+exit=1

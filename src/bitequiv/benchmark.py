@@ -1,11 +1,9 @@
 """Reproducible, process-isolated SAT/UNSAT/unknown timing benchmarks."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import queue
 import re
@@ -14,8 +12,10 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
-from .language import InvalidProblem, MAX_INPUT_BYTES, Problem, _integer, load_json_object
+from .language import MAX_INPUT_BYTES, InvalidProblem, Problem, _integer, load_json_object
 from .solver import check
 
 SCHEMA_VERSION = 1
@@ -203,7 +203,7 @@ def _measure_case(case, repetition):
     outer_seconds = max(10, case.timeout_ms / 1000 + 5)
     deadline = launched + int(outer_seconds * 1_000_000_000)
     process = None
-    events = queue.Queue()
+    events: queue.Queue = queue.Queue()
     reader = None
     startup_ms = solve_ms = total_ms = None
     operational_ok = False
@@ -224,8 +224,11 @@ def _measure_case(case, repetition):
         if ready.get("available") is not True:
             raise RuntimeError("Z3 is unavailable; install the declared z3-solver dependency")
         startup_ms = (ready_at - launched) / 1_000_000
-        process.stdin.write(json.dumps(case.problem.to_dict(), sort_keys=True))
-        process.stdin.close()
+        stdin = process.stdin
+        if stdin is None:
+            raise RuntimeError("benchmark worker has no stdin pipe")
+        stdin.write(json.dumps(case.problem.to_dict(), sort_keys=True))
+        stdin.close()
         process.stdin = None
         kind, result_line, result_at = _event(events, deadline)
         if kind != "result" or not result_line.strip():
@@ -299,7 +302,7 @@ def run_benchmark(corpus, output, *, repeat=3, timeout_ms=5000, rlimit=2000000):
     for case in cases:
         for repetition in range(1, repeat + 1):
             rows.append(_measure_case(case, repetition))
-    by_case = {case.id: [] for case in cases}
+    by_case: dict[str, list[dict]] = {case.id: [] for case in cases}
     for row in rows:
         by_case[row["case_id"]].append(row)
     summaries = []

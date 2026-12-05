@@ -1,16 +1,16 @@
 """Verify release contents and run the built wheel outside the source checkout."""
 import argparse
 import hashlib
-import tomllib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import venv
 import zipfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

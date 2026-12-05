@@ -1,10 +1,10 @@
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,6 +108,7 @@ class CliTests(unittest.TestCase):
     def test_stdout_write_and_flush_failures_return_operational_error(self):
         import io
         from unittest.mock import patch
+
         from bitequiv.cli import main
 
         class FailingStream:

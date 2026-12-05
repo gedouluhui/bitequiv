@@ -1,16 +1,43 @@
 # BitEquiv
 
-**Same inputs. Different bits. Find the counterexample before shipping the optimization.**
+BitEquiv decides whether two fixed-width unsigned integer expressions compute the same value over declared input ranges: Z3 proves or disproves it, and every counterexample is replayed by a separate concrete interpreter.
 
-BitEquiv checks two small, fixed-width unsigned integer expressions with Z3, replays counterexamples in an independent Python interpreter, and produces a self-contained HTML explanation. No GPU, account, API key, or network access during checking.
+[![CI](https://github.com/gedouluhui/bitequiv/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/bitequiv/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/bitequiv?label=release&sort=semver)](https://github.com/gedouluhui/bitequiv/releases)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/gedouluhui/bitequiv/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/bitequiv)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/bitequiv/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/bitequiv)
 
-[Live example report](https://gedouluhui.github.io/bitequiv/example-report.html) · [Releases](https://github.com/gedouluhui/bitequiv/releases) · [中文快速说明](README.zh-CN.md) · [Language contract](docs/DESIGN.md)
+![Recorded terminal session](docs/assets/demo.svg)
 
-[![tests](https://github.com/gedouluhui/bitequiv/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/bitequiv/actions/workflows/ci.yml)
+*Recorded output from `python -m bitequiv check` and `verify-proof`/`replay`: Z3 proves the bounded average equivalent, a fresh solver re-solves the saved UNSAT evidence, then a deliberately altered witness is rejected as `mismatch`. The raw transcript is [docs/assets/demo.txt](docs/assets/demo.txt).*
 
 > Alpha: a focused bitvector workflow, not a C/LLVM verifier. A solver proof is not a proof about the program that produced your expressions. No independently checkable proof certificate is emitted.
 
-## The 30-second example
+## Quick Start
+
+**1. Clone the repository.**
+
+```bash
+git clone https://github.com/gedouluhui/bitequiv.git
+cd bitequiv
+```
+
+**2. Install it.** Use the v0.3.0 release wheel, or install from the clone:
+
+```bash
+python -m pip install "https://github.com/gedouluhui/bitequiv/releases/download/v0.3.0/bitequiv-0.3.0-py3-none-any.whl"
+# Or, from the clone (Python 3.11+):
+python -m pip install .
+```
+
+**3. Run a check that produces a report.** This one finds a counterexample and writes both a JSON case and an offline HTML explanation:
+
+```bash
+python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
+```
+
+The command intentionally exits **1** because it found a counterexample, not because it crashed. Open `result.html` locally: it shows the exact assignment, differing output bits, each intermediate value, the input domain and a reproducible JSON case. Existing output files are never overwritten; choose new names on repeat runs.
 
 These two expressions can both look like an integer average:
 
@@ -22,18 +49,6 @@ right:  (x & y) + ((x ^ y) >> 1)
 At 8 bits, `x=128, y=128` gives **left=0, right=128**: the left addition wraps before the shift. Restrict both inputs to `0..127` and they become equivalent. This is a mathematical example; the solver may choose a different valid witness.
 
 ```bash
-# Direct install from the v0.3.0 release wheel; or from a downloaded or cloned source checkout; no PyPI publication is claimed.
-python -m pip install "https://github.com/gedouluhui/bitequiv/releases/download/v0.3.0/bitequiv-0.3.0-py3-none-any.whl"
-# Or from source:
-python -m venv .venv
-# Activate .venv using your shell's activation command, then:
-python -m pip install .
-python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
-```
-
-The first check intentionally exits **1** because it found a counterexample. Open `result.html` locally: the report shows the exact assignment, differing output bits, each intermediate value, the input domain and a reproducible JSON case. Existing output files are never overwritten; choose new names on repeat runs.
-
-```bash
 python -m bitequiv check examples/bounded-mean.json
 # exit 0: equivalent within the restricted domain
 python -m bitequiv check examples/shift-distribution.json
@@ -43,6 +58,8 @@ python -m bitequiv check examples/lost-high-bit.json
 ```
 
 Requires Python 3.11+ and `z3-solver>=4.12,<5`. The console command `bitequiv` is also installed. Source and wheel installation work without installing development tools. Installing dependencies may require network access; checking and viewing do not.
+
+[Live example report](https://gedouluhui.github.io/bitequiv/example-report.html) · [Releases](https://github.com/gedouluhui/bitequiv/releases) · [中文快速说明](README.zh-CN.md) · [Language contract](docs/DESIGN.md)
 
 ## Export the question. Replay the evidence.
 
@@ -212,9 +229,11 @@ assert evaluate(p, "left", assignment)["value"] != evaluate(p, "right", assignme
 
 This explicitly differs from C integer promotions and undefined shifts, signed overflow, saturating quantization, floating point, and LLVM poison/undef semantics. If you need LLVM transformation validation, use [Alive2](https://github.com/AliveToolkit/alive2); for general logic, use [Z3](https://github.com/Z3Prover/z3) directly. BitEquiv is not a performance optimizer and makes no constant-time or security claim.
 
-## Why another tool?
+## Why this exists
 
-Z3 already supplies the hard reasoning. BitEquiv adds a small declarative input format, strict language limits, independent witness replay, CI exit semantics, and readable offline evidence. The aim is to make small word-level rewrites easier to explain and regression-test, not to compete with full compiler verification or claim a novel algorithm.
+The failure this prevents is specific: a rewrite looks algebraically right, passes every test whose inputs happen to stay small, and wraps at the declared width only for the inputs nobody tried. `(x + y) >> 1` and `(x & y) + ((x ^ y) >> 1)` both look like an average; at 8 bits the first one returns 0 for `x=128, y=128` because the addition wrapped before the shift. A unit test with `x=3, y=5` cannot see that.
+
+Z3 already supplies the hard reasoning. BitEquiv adds a small declarative input format, strict language limits, independent witness replay, CI exit semantics, and readable offline evidence, so a word-level rewrite can be explained and regression-tested instead of argued about. It is not a compiler verifier and does not claim a novel algorithm.
 
 Reports include canonical input SHA-256, solver version, budgets and the exact domain. Equivalent results also include the exact solver assertions and declarations for fresh-context UNSAT replay. The hash identifies normalized input, not a signature or proof certificate. Equivalent results still trust Z3 and our translation. The concrete interpreter shares the parser but not the symbolic operator implementation; independent does not mean independently developed or formally verified.
 
@@ -252,33 +271,8 @@ MIT. Z3 is a separately installed dependency under its own MIT license. The proj
 
 Semantics follow the [SMT-LIB fixed-size bitvector theory](https://smt-lib.org/theories-FixedSizeBitVectors.shtml) and the [Z3 bitvector guide](https://microsoft.github.io/z3guide/docs/theories/Bitvectors/).
 
-## Quickstart and support
+## Status and support
 
-### Problem
-Find a concrete counterexample to equivalence between two small fixed-width unsigned integer expressions and replay the evidence independently.
+Version 0.3.0 is an alpha for Python 3.11+ with `z3-solver>=4.12,<5`. Installation is documented through GitHub releases and this source tree; there is no PyPI publication. Maintenance is best-effort with no SLA.
 
-### Install
-```sh
-python -m pip install .
-```
-
-### Success
-```sh
-python -m bitequiv check examples/bounded-mean.json
-```
-Expected: Z3 proves the expressions equivalent over the restricted nonempty domain; exit 0.
-
-### Deliberate failure
-```sh
-python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
-```
-Expected: A satisfying assignment is independently replayed and the command exits 1.
-
-### Evidence and coverage boundaries
-Evidence includes hand-calculated wrap/shift cases, exhaustive operator tables at widths 1-4, small-domain solver/enumerator comparisons, exact solver-assertion capture with fresh-solver UNSAT replay, actual resource-limit unknowns, witness disagreement controls, subprocess round trips, optional cross-solver checks, and report replay. A solver proof is not a proof about the program that produced the expressions, and no proof certificate is emitted.
-
-### Support status
-Version 0.3.0 is an alpha for Python 3.11+ with z3-solver>=4.12,<5. Source and wheel installation are documented through GitHub releases, not PyPI. Maintenance is best-effort with no SLA.
-
-### Limitations
-The language is one unsigned width of 1-64 bits with explicit operators and ranges; it is not C/LLVM semantics. There is no automatic LLVM extraction, minimal-witness guarantee, constant-time/security claim, or independently checkable proof certificate.
+The language is one unsigned width of 1-64 bits with explicit operators and ranges; it is not C/LLVM semantics. There is no automatic LLVM extraction, minimal-witness guarantee, constant-time or security claim, or independently checkable proof certificate.

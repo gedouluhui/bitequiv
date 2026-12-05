@@ -1,34 +1,69 @@
-# BitEquiv：把整数优化变成可检查的命题
+# BitEquiv
 
-[直接查看在线示例](https://gedouluhui.github.io/bitequiv/example-report.html) · [发行版下载](https://github.com/gedouluhui/bitequiv/releases)
+BitEquiv 判断两个固定位宽的无符号整数表达式在声明的输入范围内是否得到相同结果：Z3 负责证明或证伪，每个反例都由独立的 Python 整数解释器重新计算。
 
-比较两个固定位宽的无符号整数表达式。Z3 负责求解；独立的 Python 整数解释器重放反例；离线 HTML 报告展示具体输入、逐步结果与发生差异的比特。
+[![CI](https://github.com/gedouluhui/bitequiv/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/bitequiv/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/bitequiv?label=release&sort=semver)](https://github.com/gedouluhui/bitequiv/releases)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/gedouluhui/bitequiv/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/bitequiv)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/bitequiv/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/bitequiv)
 
-不是新求解器，也不替代完整 C / LLVM 程序验证。它适合讲解、检查和回归测试小型位运算改写，不证明性能、常数时间或模型质量。
+![终端实录](docs/assets/demo.svg)
+
+*`python -m bitequiv check`、`verify-proof` 与 `replay` 的真实输出：Z3 证明受限平均式等价，新求解器重解已保存的 UNSAT 证据，随后一个被故意改动的反例被判为 `mismatch`。原始记录见 [docs/assets/demo.txt](docs/assets/demo.txt)。*
+
+> Alpha：专注位向量工作流，不是 C/LLVM 验证器。求解器证明不是关于生成这些表达式的程序的证明，也不输出可独立检查的证明证书。
 
 ## 快速开始
 
-需要 Python 3.11+。可直接安装 v0.3.0 Release wheel,或在源码目录创建并激活虚拟环境：
+**1. 克隆仓库。**
+
+```bash
+git clone https://github.com/gedouluhui/bitequiv.git
+cd bitequiv
+```
+
+**2. 安装。** 可安装 v0.3.0 Release wheel，或从克隆的源码安装：
 
 ```bash
 python -m pip install "https://github.com/gedouluhui/bitequiv/releases/download/v0.3.0/bitequiv-0.3.0-py3-none-any.whl"
-# 或从源码安装:
+# 或从克隆目录安装（需要 Python 3.11+）:
 python -m pip install .
+```
+
+**3. 运行一次会生成报告的检查。** 这个例子会发现反例，并写出 JSON 用例和离线 HTML 解释：
+
+```bash
 python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
 ```
 
-这条示例命令应返回退出码 **1**，表示发现反例，不是工具崩溃。双击 `result.html` 即可查看，不需要网络。再次运行请换输出文件名，已有文件不会被覆盖。目前不宣称已发布到 PyPI。
+命令故意返回退出码 **1**，表示发现反例，不是崩溃。双击 `result.html` 即可离线查看：具体输入、发生差异的比特、每一步中间值、输入域以及可复现的 JSON 用例都在其中。已有输出文件不会被覆盖，重复运行请换文件名。
 
-8 位整数中，`(x+y)>>1` 与 `(x&y)+((x^y)>>1)` 看似都是求平均，但 x=y=128 时前者先溢出，得到 0，后者得到 128。限制 x、y 都不超过 127 后，两式才在该范围内等价。工具给出的具体反例不保证是最小反例，也可能与这个手算例子不同。
+这两个表达式看起来都是求平均：
+
+```text
+left:   (x + y) >> 1
+right:  (x & y) + ((x ^ y) >> 1)
+```
+
+8 位整数中，`x=128, y=128` 时 **left=0、right=128**：左边的加法在右移前已经回绕。把两个输入都限制在 `0..127` 后，两式才在该范围内等价。这是手算示例；求解器可能给出另一个有效反例。
 
 ```bash
 python -m bitequiv check examples/bounded-mean.json
+# 退出 0：在受限范围内等价
+python -m bitequiv check examples/shift-distribution.json
+# 退出 0：回绕加法对该移位满足分配律
 python -m bitequiv check examples/lost-high-bit.json
+# 退出 1：左移再右移会丢失高位
 ```
 
-## 0.2 源码的新证据工作流
+需要 Python 3.11+ 与 `z3-solver>=4.12,<5`。也会安装 `bitequiv` 命令。源码与 wheel 安装都不需要开发工具；安装依赖可能需要网络，检查与查看报告不需要。
 
-0.2.1新增两个不依赖求解器的命令；0.1.0发行资产保持不变，请下载最新发行版或从当前源码安装。
+[在线示例](https://gedouluhui.github.io/bitequiv/example-report.html) · [发行版下载](https://github.com/gedouluhui/bitequiv/releases) · [English README](README.md) · [语言契约](docs/DESIGN.md)
+
+## 导出问题，重放证据
+
+0.3.0 新增两个不依赖求解器的命令和可复现基准运行器。请下载最新发行版或从当前源码安装。
 
 ```bash
 bitequiv export examples/overflow-mean.json --smt2 question.smt2
@@ -91,6 +126,14 @@ python -m bitequiv benchmark benchmarks/corpus.json --repeat 5 --output artifact
 
 `check`、`export`、`replay`、`verify-proof` 均支持用 `-` 从有大小限制的标准输入读取；问题上限 64 KiB，报告/证明上限 1 MiB。`bitequiv --version` 无需子命令或求解器即可显示版本。
 
+## 为什么需要它
+
+它要防的失败很具体：一个改写看起来代数上成立，所有输入恰好很小的测试都能通过，却只在没人试过的输入上按声明位宽回绕。`(x + y) >> 1` 和 `(x & y) + ((x ^ y) >> 1)` 看起来都是平均；8 位下 `x=128, y=128` 时前者的加法在右移前回绕，结果为 0。用 `x=3, y=5` 的单元测试永远看不到这一点。
+
+困难的推理由 Z3 完成。BitEquiv 补上小型声明式输入格式、严格语言边界、独立反例重放、CI 退出语义和可离线阅读的证据，让一个小型字级改写可以被解释和回归测试，而不是靠争论。它不是编译器验证器，也不声称新算法。
+
+报告包含规范输入 SHA-256、求解器版本、预算和确切定义域。等价结果还保存求解器的全部断言与声明，供新上下文重解 UNSAT。哈希标识规范化输入，不是签名或证明证书；等价结论仍信任 Z3 与我们的翻译。具体解释器共享解析器，但不共享符号算子实现；独立不等于独立开发或形式化验证。
+
 ## 必须读懂的边界
 
 - 位宽为 1–64，最多 8 个变量。每一步都按该位宽回绕；不是 Python 任意精度整数，也不是 C 的整数提升规则。
@@ -119,33 +162,8 @@ python scripts/check_cross_solver.py
 
 请提交可公开的最小反例及位宽、输入范围，不提交账号、私有源码或数据。详细语义见 [DESIGN.md](docs/DESIGN.md)，英文使用说明见 [README.md](README.md)。MIT 许可；项目由 AI 辅助实现。
 
-## 快速开始与支持状态
+## 状态与支持
 
-### 问题
-为两个小型固定宽度无符号整数表达式的等价性寻找具体反例，并独立重放证据。
+版本 0.3.0 是面向 Python 3.11+ 和 `z3-solver>=4.12,<5` 的 alpha。安装通过 GitHub Release 与本源码树提供，没有 PyPI 发布。维护为尽力而为，不提供 SLA。
 
-### 安装
-```sh
-python -m pip install .
-```
-
-### 成功命令
-```sh
-python -m bitequiv check examples/bounded-mean.json
-```
-预期：Z3 在受限非空域上证明表达式等价；退出码 0。
-
-### 故意失败命令
-```sh
-python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
-```
-预期：找到满足赋值并独立重放，命令退出码 1。
-
-### 证据与覆盖边界
-证据包括手算回绕/移位用例、宽度 1-4 的穷举算子表、小型域求解器/枚举器对比、真实资源限制 unknown、witness 不一致对照、子进程往返、可选跨求解器检查和报告重放。求解器证明不是关于生成表达式的程序的证明，也不输出证明证书。
-
-### 支持状态
-版本 0.3.0 是面向 Python 3.11+ 和 z3-solver>=4.12,<5 的 alpha。文档通过 GitHub Release 提供源码和 wheel 安装，不是 PyPI。维护为尽力而为，不提供 SLA。
-
-### 限制
 语言是 1-64 位单一无符号宽度，具有显式算子和范围；不是 C/LLVM 语义。不提供自动 LLVM 提取、最小 witness 保证、常量时间/安全声明或独立可检查的证明证书。

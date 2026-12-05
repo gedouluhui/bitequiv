@@ -1,6 +1,6 @@
 """Self-contained, script-free evidence report. All data enters through HTML escaping."""
-from html import escape
 import json
+from html import escape
 
 from . import __version__
 
@@ -23,7 +23,9 @@ details{background:#fff;border:1px solid var(--line);border-radius:7px;margin:14
 
 
 def render_html(report):
-    e = lambda value: escape(str(value), quote=True)
+    def e(value):
+        return escape(str(value), quote=True)
+
     status = report["status"]
     labels = {"different": "Counterexample found", "equivalent": "Equivalent in the declared domain",
               "unknown": "No conclusion", "invalid": "Input rejected"}
@@ -33,7 +35,7 @@ def render_html(report):
                  "invalid": "The input is outside the supported language or limits. No equivalence claim is made."}
     label = labels.get(status, labels["unknown"])
     p = report.get("problem")
-    parts = [f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+    parts = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
              '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">',
              f'<title>BitEquiv — {e(p["title"] if p else label)}</title><style>{STYLE}</style></head><body><main>',
              '<header><div class="brand">Bit<span>Equiv</span></div><div class="tag">FIXED-WIDTH / REAL EVIDENCE</div></header>',

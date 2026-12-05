@@ -1,12 +1,11 @@
 import hashlib
 import json
 import os
-from pathlib import Path
-import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from bitequiv.benchmark import distribution, load_benchmark_corpus, run_benchmark
 from bitequiv.language import InvalidProblem

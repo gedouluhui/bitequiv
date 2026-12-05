@@ -22,7 +22,7 @@ def _same(left, right):
     if type(left) is dict:
         return left.keys() == right.keys() and all(_same(left[k], right[k]) for k in left)
     if type(left) is list:
-        return len(left) == len(right) and all(_same(a, b) for a, b in zip(left, right))
+        return len(left) == len(right) and all(_same(a, b) for a, b in zip(left, right, strict=False))
     return left == right
 
 

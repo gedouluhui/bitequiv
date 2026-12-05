@@ -2,10 +2,11 @@ import dataclasses
 import itertools
 import unittest
 from unittest.mock import patch
+
 import z3
 
-from bitequiv.language import Problem
 from bitequiv.evaluate import evaluate
+from bitequiv.language import Problem
 from bitequiv.solver import check, to_z3
 
 

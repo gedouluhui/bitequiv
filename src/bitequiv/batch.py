@@ -1,16 +1,16 @@
 """Deterministic corpus execution with one solver subprocess per case."""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
 
 from .language import InvalidProblem, Problem, _integer, load_json_object
 from .smtlib import export_smt2
@@ -66,7 +66,7 @@ def discover_cases(corpus, *, timeout_ms=5000, rlimit=2000000):
     _integer(rlimit, "rlimit", 1, 20000000)
     if not corpus.is_dir():
         raise InvalidProblem("corpus must be an existing directory")
-    cases = []
+    cases: list[Case] = []
     explicit_ids = set()
     for path in sorted(corpus.glob("*.json"), key=lambda p: p.name):
         source = path.name
@@ -205,7 +205,7 @@ def run_corpus(corpus, evidence, *, timeout_ms=5000, rlimit=2000000,
         # Solving is the only concurrent phase; artifact writes remain serial/exclusive.
         with ThreadPoolExecutor(max_workers=min(jobs, len(cases)), thread_name_prefix="bitequiv") as pool:
             reports = list(pool.map(_safe_solve_case, cases))
-    for case, report in zip(cases, reports):
+    for case, report in zip(cases, reports, strict=False):
         status = report["status"]
         counts[status] += 1
         folder = evidence / case.id

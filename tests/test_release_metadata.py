@@ -1,7 +1,6 @@
-from pathlib import Path
 import tomllib
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,7 +18,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         for name in ('README.md', 'README.zh-CN.md'):
             with self.subTest(name=name):
                 text = (ROOT / name).read_text(encoding='utf-8')
-                self.assertIn(f'releases/download/v{version}/bitequiv-{version}-py3-none-any.whl', text)
+                self.assertIn(command, text)
                 self.assertIn('python -m pip install .', text)
         changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
         self.assertIn(f'## {version} ', changelog)

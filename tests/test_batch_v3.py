@@ -1,15 +1,14 @@
-import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from unittest.mock import patch
 
 from bitequiv.batch import run_corpus, solve_case
 from bitequiv.language import InvalidProblem

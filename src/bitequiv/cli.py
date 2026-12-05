@@ -3,14 +3,14 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from . import __version__
 from .batch import run_corpus
 from .benchmark import benchmark_worker, run_benchmark
 from .evidence import MAX_REPORT_BYTES, parse_report, replay_report
-from .language import InvalidProblem, MAX_INPUT_BYTES, parse_json
+from .language import MAX_INPUT_BYTES, InvalidProblem, parse_json
 from .report import render_html
 from .smtlib import export_smt2
 from .solver import check
