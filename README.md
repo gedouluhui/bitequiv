@@ -14,52 +14,97 @@ BitEquiv decides whether two fixed-width unsigned integer expressions compute th
 
 > Alpha: a focused bitvector workflow, not a C/LLVM verifier. A solver proof is not a proof about the program that produced your expressions. No independently checkable proof certificate is emitted.
 
-## Quick Start
+## Quickstart and support
 
-**1. Clone the repository.**
+### Problem
+
+A word-level rewrite can look algebraically right, pass every test whose inputs stay small,
+and still wrap at the declared width for the inputs nobody tried. `(x + y) >> 1` and
+`(x & y) + ((x ^ y) >> 1)` both look like an integer average; at 8 bits the first returns `0`
+for `x = 128, y = 128` because the addition wrapped before the shift. A test with
+`x = 3, y = 5` cannot see that.
+
+BitEquiv turns the question into a bounded bitvector problem, lets Z3 answer it, replays any
+counterexample with a separate concrete interpreter, and writes evidence you can re-check
+without trusting the saved verdict.
+
+### Install
 
 ```bash
 git clone https://github.com/gedouluhui/bitequiv.git
 cd bitequiv
+python -m pip install .          # Python 3.11+, z3-solver>=4.12,<5
 ```
 
-**2. Install it.** Use the v0.3.0 release wheel, or install from the clone:
+Or install the release wheel directly:
 
 ```bash
 python -m pip install "https://github.com/gedouluhui/bitequiv/releases/download/v0.3.0/bitequiv-0.3.0-py3-none-any.whl"
-# Or, from the clone (Python 3.11+):
-python -m pip install .
 ```
 
-**3. Run a check that produces a report.** This one finds a counterexample and writes both a JSON case and an offline HTML explanation:
+The console command `bitequiv` is installed alongside the module. Source and wheel installs
+need no development tools; only dependency installation may need network access.
 
-```bash
-python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
-```
-
-The command intentionally exits **1** because it found a counterexample, not because it crashed. Open `result.html` locally: it shows the exact assignment, differing output bits, each intermediate value, the input domain and a reproducible JSON case. Existing output files are never overwritten; choose new names on repeat runs.
-
-These two expressions can both look like an integer average:
-
-```text
-left:   (x + y) >> 1
-right:  (x & y) + ((x ^ y) >> 1)
-```
-
-At 8 bits, `x=128, y=128` gives **left=0, right=128**: the left addition wraps before the shift. Restrict both inputs to `0..127` and they become equivalent. This is a mathematical example; the solver may choose a different valid witness.
+### Success
 
 ```bash
 python -m bitequiv check examples/bounded-mean.json
 # exit 0: equivalent within the restricted domain
 python -m bitequiv check examples/shift-distribution.json
 # exit 0: wrapping addition distributes over this shift
+```
+
+Exit 0 is the only result that means equivalence. The report records the canonical input
+SHA-256, the solver version, the budgets and the exact domain, together with the assertions a
+fresh solver can re-solve.
+
+### Deliberate failure
+
+```bash
+python -m bitequiv check examples/overflow-mean.json --json result.json --html result.html
+# exit 1: a counterexample exists — this is not a crash
 python -m bitequiv check examples/lost-high-bit.json
 # exit 1: shifting left and back right loses the high bit
 ```
 
-Requires Python 3.11+ and `z3-solver>=4.12,<5`. The console command `bitequiv` is also installed. Source and wheel installation work without installing development tools. Installing dependencies may require network access; checking and viewing do not.
+`result.html` shows the exact assignment, the differing output bits, every intermediate value,
+the input domain and a reproducible JSON case. Existing output files are never overwritten;
+choose new names on repeat runs. This is a mathematical example, so the solver may pick a
+different valid witness.
 
-[Live example report](https://gedouluhui.github.io/bitequiv/example-report.html) · [Releases](https://github.com/gedouluhui/bitequiv/releases) · [中文快速说明](README.zh-CN.md) · [Language contract](docs/DESIGN.md)
+| Exit | JSON status | Meaning |
+|---|---|---|
+| 0 | `equivalent` | Z3 proved the inequality unsatisfiable over the nonempty declared domain. |
+| 1 | `different` | A satisfying assignment was independently replayed and both outputs matched. |
+| 2 | `unknown` | Solver timeout, resource failure, missing dependency, or replay disagreement. |
+| 3 | `invalid` | Rejected input or options, unreadable file, or an output I/O problem. |
+
+### Evidence and coverage boundaries
+
+Three solver-independent commands let a reader check the claim instead of the prose:
+`bitequiv export` writes the portable QF_BV question, `bitequiv replay` recomputes a concrete
+counterexample without any solver, and `bitequiv verify-proof` re-solves saved UNSAT evidence
+in a fresh Z3 context. Each has its own exit table further down.
+
+None of them establishes author identity, a signature, that a historical solver run happened,
+or the accuracy of reported engine metadata. A solver proof is not a proof about the program
+that produced your expressions, and no independently checkable proof certificate is emitted.
+Equivalence is claimed only inside the declared nonempty finite domain; the exact supported
+language subset is documented under "Precisely which language?" below.
+
+### Support status
+
+Version 0.3.0 is an alpha for Python 3.11+ with `z3-solver>=4.12,<5`. Assets ship as GitHub
+Release artifacts and are installed by URL; there is no PyPI publication. Maintenance is
+best-effort with no SLA, and no measured adoption is claimed.
+
+### Limitations
+
+Not a C or LLVM verifier: there is no automatic LLVM extraction, no minimal-witness guarantee,
+and no constant-time or security claim. The language is one unsigned width of 1–64 bits with
+explicit operators and ranges, which deliberately differs from C integer promotions,
+undefined shifts and signed overflow. The package makes no network requests, and reports
+contain your expressions and counterexample values — review them before sharing private code.
 
 ## Export the question. Replay the evidence.
 
@@ -229,14 +274,6 @@ assert evaluate(p, "left", assignment)["value"] != evaluate(p, "right", assignme
 
 This explicitly differs from C integer promotions and undefined shifts, signed overflow, saturating quantization, floating point, and LLVM poison/undef semantics. If you need LLVM transformation validation, use [Alive2](https://github.com/AliveToolkit/alive2); for general logic, use [Z3](https://github.com/Z3Prover/z3) directly. BitEquiv is not a performance optimizer and makes no constant-time or security claim.
 
-## Why this exists
-
-The failure this prevents is specific: a rewrite looks algebraically right, passes every test whose inputs happen to stay small, and wraps at the declared width only for the inputs nobody tried. `(x + y) >> 1` and `(x & y) + ((x ^ y) >> 1)` both look like an average; at 8 bits the first one returns 0 for `x=128, y=128` because the addition wrapped before the shift. A unit test with `x=3, y=5` cannot see that.
-
-Z3 already supplies the hard reasoning. BitEquiv adds a small declarative input format, strict language limits, independent witness replay, CI exit semantics, and readable offline evidence, so a word-level rewrite can be explained and regression-tested instead of argued about. It is not a compiler verifier and does not claim a novel algorithm.
-
-Reports include canonical input SHA-256, solver version, budgets and the exact domain. Equivalent results also include the exact solver assertions and declarations for fresh-context UNSAT replay. The hash identifies normalized input, not a signature or proof certificate. Equivalent results still trust Z3 and our translation. The concrete interpreter shares the parser but not the symbolic operator implementation; independent does not mean independently developed or formally verified.
-
 ## Tests and contributing
 
 ```bash
@@ -259,20 +296,20 @@ The suite includes hand-calculated wrap/shift cases, exhaustive operator tables 
 
 Useful contributions include a minimized wrong-result case, independently checked semantic examples, or better diagnostics. New language operators require explicit concrete and symbolic semantics plus boundary tests. Do not silently broaden the supported language. See [the design](docs/DESIGN.md) for the implementation boundaries.
 
-## Privacy and limitations
+## Privacy and operational limits
 
-The package performs no network requests. Inputs are never executed as Python. Reports contain your expressions and counterexample values; **review before sharing private code**. HTML uses no JavaScript or external assets. The CLI does not modify inputs or existing output files. Multiple output writes are not an atomic transaction: a later I/O failure may leave an earlier newly created file. Run only one writer per output destination.
+The package performs no network requests. Inputs are never executed as Python. Reports contain
+your expressions and counterexample values, so **review them before sharing private code**.
+HTML output uses no JavaScript and no external assets. The CLI does not modify inputs or
+existing output files, but multiple writes are not an atomic transaction: a later I/O failure
+may leave an earlier newly created file, so run only one writer per output destination.
 
-Not a hardened multi-tenant execution service. No proof certificates, full C programs, automatic LLVM extraction, minimal-witness guarantee, model-quality guarantee or hardware timing validation. Benchmarks and cross-platform claims must be measured, not inferred from implementation language.
+This is not a hardened multi-tenant execution service, and no model-quality or hardware-timing
+claim is made. Benchmarks and cross-platform statements must be measured, not inferred from the
+implementation language.
 
 ## License and foundations
 
 MIT. Z3 is a separately installed dependency under its own MIT license. The project is AI-assisted; review and reproducible evidence matter more than authorship marketing.
 
 Semantics follow the [SMT-LIB fixed-size bitvector theory](https://smt-lib.org/theories-FixedSizeBitVectors.shtml) and the [Z3 bitvector guide](https://microsoft.github.io/z3guide/docs/theories/Bitvectors/).
-
-## Status and support
-
-Version 0.3.0 is an alpha for Python 3.11+ with `z3-solver>=4.12,<5`. Installation is documented through GitHub releases and this source tree; there is no PyPI publication. Maintenance is best-effort with no SLA.
-
-The language is one unsigned width of 1-64 bits with explicit operators and ranges; it is not C/LLVM semantics. There is no automatic LLVM extraction, minimal-witness guarantee, constant-time or security claim, or independently checkable proof certificate.
