@@ -1,15 +1,16 @@
 """Targeted falsification in isolated source copies; never patches the live project."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
@@ -67,9 +68,19 @@ CASES = [
     ("proof-query-tampering-unchecked", "verify.py", '        if (r["proof"]["declarations"] != expected_declarations or',
      '        if False and (r["proof"]["declarations"] != expected_declarations or',
      "test_cli_v2.CliV2Tests.test_verify_proof_rejects_problem_hash_and_assertion_tampering"),
-    ("batch-fail-fast", "batch.py", "    for case in cases:\n        report = solve_case(case)",
-     '    for case in cases:\n        if counts["invalid"]:\n            break\n        report = solve_case(case)',
+    ("batch-fail-fast", "batch.py", "    for case, report in zip(cases, reports, strict=False):\n        status = report[\"status\"]",
+     '    for case, report in zip(cases, reports, strict=False):\n        if counts["invalid"]:\n            break\n        status = report["status"]',
      "test_cli_v2.CliV2Tests.test_malformed_case_does_not_stop_later_cases"),
+    ("batch-jobs-ignored", "batch.py", "    if jobs == 1 or len(cases) <= 1:", "    if True:",
+     "test_batch_v3.BatchV3Tests.test_scheduler_is_bounded_and_preserves_case_order"),
+    ("batch-jobs-bound-disabled", "batch.py", '    _integer(jobs, "jobs", 1, 64)', "    pass",
+     "test_batch_v3.BatchV3Tests.test_invalid_jobs_rejected_before_outputs"),
+    ("benchmark-expectations-ignored", "benchmark.py", "    matched = operational_ok and status == case.expected",
+     "    matched = operational_ok", "test_benchmark.BenchmarkTests.test_benchmark_mismatch_is_visible_and_raw_is_retained"),
+    ("benchmark-budget-default-ignored", "benchmark.py", 'entry.get("timeout_ms", timeout_ms)',
+     'entry.get("timeout_ms", 1)', "test_benchmark.BenchmarkTests.test_per_case_budget_does_not_leak_to_later_defaults"),
+    ("benchmark-raw-results-dropped", "benchmark.py", '    _write_new(output / "raw.jsonl", raw)', "    pass",
+     "test_benchmark.BenchmarkTests.test_benchmark_separates_startup_solve_and_retains_raw_results"),
     ("help-flush-unchecked", "cli.py", "            stream.flush()", "            pass",
      "test_workflow.EvidenceWorkflowTests.test_help_closed_stdout_pipe_returns_operational_error"),
 ]

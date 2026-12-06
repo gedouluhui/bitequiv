@@ -3,9 +3,9 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -70,6 +70,7 @@ def self_test():
 def worker():
     import cvc5
     import z3
+
     from bitequiv import Problem, check, evaluate, export_smt2
     passed = []
     for case in corpus():
